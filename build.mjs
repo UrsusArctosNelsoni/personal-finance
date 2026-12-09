@@ -11,7 +11,7 @@ if(Object.values(cfg).some(Boolean)){
   replace("script-src 'unsafe-inline' blob:","script-src 'self' 'unsafe-inline' blob:");
   replace("connect-src blob:","connect-src blob: "+origin+" "+origin.replace("https:","wss:")+" "+auth+"; frame-src "+auth);
   replace("<body>",'<body><section id="access" class="panel"><h1>Household ledger</h1><p id="sessionStatus" role="status">Connecting…</p><button id="login" hidden>Sign in</button><button id="logout" hidden>Sign out</button></section>');
-  replace("</style>","#access{max-width:1240px;margin:12px auto}body:not(.authorized)>:is(header,main,dialog){display:none}#access h1{font-size:20px}</style>");
+  replace("</style>","#access{max-width:1240px;margin:12px auto}body:not(.authorized)>:is(header,main,dialog){display:none}#access h1{font-size:20px}#notice:not(:empty),#error:not(:empty),#sessionStatus{line-height:1.5;min-height:1.5em}</style>");
   replace("localStorage.getItem(key)","null");
   const disclosure="Shared with your household: date, reviewed merchant name, amount, account label, category, transaction type, and an opaque transaction ID. Custom categories and monthly budgets also sync. PDFs, bank descriptions, filenames and merchant rules stay on this device.";
   replace("function normalizeMerchant(desc){", "window.knownMerchant=value=>NORM_RULES.find(([pattern,name])=>name.toLowerCase()===value.toLowerCase()||pattern.test(value))?.[1]||'';function normalizeMerchant(desc){");

@@ -19,6 +19,10 @@ if(Object.values(cfg).some(Boolean)){
   replace("Replace this browser’s ledger with ",disclosure+" Restore to an empty household only. You will be asked for a short name for each unrecognized merchant before anything is sent. Restore ");
   replace("localStorage.setItem(key,JSON.stringify(d));db=d","await window.householdSave(db,d,true)");
   replace("value=\"'+esc(r.vendor)+'\"><small","value=\"'+esc(window.knownMerchant(r.vendor))+'\" placeholder=\"Enter merchant name\"><small");
+  // Source identifiers and merchant aliases are device-local. Leave ambiguous matches for explicit review.
+  replace("function review(name,miss,statementMonth){", "function review(name,miss,statementMonth){const candidateKey=r=>JSON.stringify([r.account.trim().toLowerCase(),r.date,r.cents,r.kind]);const existingCandidates=new Set(db.rows.map(candidateKey));");
+  replace("dupe=counts.get(k)>0;if(dupe)", "dupe=counts.get(k)>0||existingCandidates.has(candidateKey(r));if(counts.get(k)>0)");
+  replace("Possible duplicates start unchecked.", "Entries matching an existing account, date, amount and type start unchecked, even when merchant names differ. Include one only if it is a separate charge. Use the same account label on both devices.");
   replace("Review unknown merchants below.",disclosure+" Enter a short merchant name for each selected unknown merchant.");
   replace("$('commit').onclick=()=>","$('commit').onclick=async()=>");
   replace("save({...db,rules,rows});finish(", "try{await window.householdSave(db,{...db,rules,rows})}catch(err){$('error').textContent=err.message;return}finish(");

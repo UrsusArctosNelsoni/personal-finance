@@ -24,17 +24,19 @@ export const listEssential = query({
   args: {}, handler: async ctx => { await authorize(ctx); return (await ctx.db.query("entries").collect()).map(({key,value})=>{ check(key,value); return {key,value}; }); }
 });
 export const saveEssential = mutation({
-  args: { restore: v.optional(v.boolean()), changes: v.array(v.object({ key:v.string(), before:v.union(v.null(),v.string()), after:v.string() })) },
+  args: { restore: v.optional(v.boolean()), changes: v.array(v.object({ key:v.string(), before:v.union(v.null(),v.string()), after:v.union(v.null(),v.string()) })) },
   handler: async (ctx,{changes,restore}) => {
     await authorize(ctx);
     if(restore && await ctx.db.query("entries").first()) throw new ConvexError("Restore requires an empty household.");
     if(changes.length > 2000) throw new ConvexError("Import at most 2,000 changed records at once.");
     for(const {key,before,after} of changes){
-      check(key,after);
+      if(after!==null)check(key,after);
+      else if(before===null||JSON.parse(key)[0]!=="row")throw new ConvexError("Invalid transaction removal.");
       if(before !== null) check(key,before);
       const record=await ctx.db.query("entries").withIndex("by_key",q=>q.eq("key",key)).unique();
       if(record?.value===after)continue;
       if((record?.value??null)!==before)throw new ConvexError("Another device edited this item. Review the latest values and retry.");
+      if(after===null){await ctx.db.delete(record._id);continue}
       if(record)await ctx.db.patch(record._id,{value:after});else await ctx.db.insert("entries",{key,value:after});
     }
   }

@@ -12,8 +12,9 @@ let pending=false,ready=false,latest=[],subscribed=false;
 const ruleStore = "ledger-local-rules:" + cfg.url;
 const sourceStore="ledger-local-sources:"+cfg.url;
 const ids = new Map();
-function remember(next){
+function remember(next,removed=[]){
   const sources=JSON.parse(localStorage.getItem(sourceStore)||"{}");
+  for(const r of removed)delete sources[opaque(r.id)];
   for(const r of next.rows){
     const meta={};
     for(const k of ["statementId","statementName","statementMonth","importedAt","origin","raw"])
@@ -69,17 +70,23 @@ function gate(msg){
   ready=false;document.body.classList.remove("authorized");document.querySelectorAll("dialog[open]").forEach(d=>d.close());
   status.textContent=msg;el("login").hidden=false;
 }
-window.householdSave=(previous,next,restore=false)=>{
+window.householdSave=(previous,next,restore=false,removed=[])=>{
   if(!ready||pending)throw Error("Wait for household sync before saving again.");
   if(restore && latest.length)throw Error("Restore requires an empty household.");
   const old=flatten(previous),changes=[];
+  for(const row of removed){
+    const [entry]=flatten({...previous,rows:[row]}).entries();
+    const [key,before]=entry;
+    if(old.get(key)!==before)throw Error("Statement changed. Reopen it and try again.");
+    changes.push({key,before,after:null});
+  }
   for(const [key,after] of flatten(next,restore)){const before=old.get(key)??null;if(before!==after)changes.push({key,before,after})}
   if(!changes.length&&!restore){remember(next);receive();return Promise.resolve()}
   if(!navigator.onLine)throw Error("Reconnect to save household changes.");
   if(changes.length>2000)throw Error("Import fewer than 2,001 changed records at once.");
   pending=true;status.textContent="Saving household changes…";
   return client.mutation(apply,{changes,restore}).then(()=>{
-    try{remember(next)}catch{el("notice").textContent="Household saved. Browser storage could not save local rules or statement groups."}
+    try{remember(next,removed)}catch{el("notice").textContent="Household saved. Browser storage could not save local rules or statement groups."}
     pending=false;receive();status.textContent="Household ledger · up to date";
   }).catch(err=>{
     pending=false;receive();status.textContent="Save failed. "+(err.data||"Review the latest records and try again.");el("notice").textContent=status.textContent;throw Error(status.textContent);

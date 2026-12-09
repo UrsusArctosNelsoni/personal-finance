@@ -1,6 +1,6 @@
 # Ledger · personal finance
 
-A private household spending dashboard with two modes. Opening `index.html` locally runs the offline app. A Vercel build with all three public configuration variables enables Auth0 sign-in and Convex live sync. In shared mode the PDF parser runs in the browser. Saving sends reviewed transaction fields (including merchant text, amounts, dates, account labels and statement filenames), merchant rules, categories and budgets to Convex. There is no PDF or file upload endpoint. The shared ledger is readable by your Convex project administrators; this is not end-to-end encryption.
+A private household spending dashboard with two modes. Opening `index.html` locally runs the offline app. A Vercel build with all three public configuration variables enables Auth0 sign-in and Convex live sync. In shared mode the PDF parser runs in the browser. Saving sends the reviewed merchant name, date, amount, account label, category, transaction kind and an opaque transaction ID. Custom categories and budgets also sync. PDFs, raw bank descriptions, merchant rules, statement filenames and grouping metadata stay on the device. During hosted restore, confirm a short label for every unrecognized merchant before any changes are sent. The shared ledger is readable by your Convex project administrators; this is not end-to-end encryption.
 
 ## Connect the household
 

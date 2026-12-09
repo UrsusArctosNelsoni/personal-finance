@@ -20,13 +20,14 @@ if(Object.values(cfg).some(Boolean)){
   replace("localStorage.setItem(key,JSON.stringify(next));db=next","const result=window.householdSave(db,next);db=next;result.catch(()=>{})");
   replace("Replace this browser’s ledger with ",disclosure+" Restore to an empty household only. You will be asked for a short name for each unrecognized merchant before anything is sent. Restore ");
   replace("localStorage.setItem(key,JSON.stringify(d));db=d","await window.householdSave(db,d,true)");
-  replace("value=\"'+esc(r.vendor)+'\"><small","value=\"'+esc(window.knownMerchant(r.vendor))+'\" placeholder=\"Enter merchant name\"><small");
+  replace("value=\"'+esc(r.vendor)+'\"><small","value=\"'+esc(window.knownMerchant(r.vendor)||(/^annual (?:membership )?fee$/i.test(String(r.raw||'').trim())?'Annual fee':'Unrecognized merchant'))+'\" placeholder=\"Enter merchant name\"><small");
   // Source identifiers and merchant aliases are device-local. Leave ambiguous matches for explicit review.
   replace("function review(name,miss,statementMonth){", "function review(name,miss,statementMonth){const candidateKey=r=>JSON.stringify([r.account.trim().toLowerCase(),r.date,r.cents,r.kind]);const existingCandidates=new Set(db.rows.map(candidateKey));");
   replace("dupe=counts.get(k)>0;if(dupe)", "dupe=counts.get(k)>0||existingCandidates.has(candidateKey(r));if(counts.get(k)>0)");
   replace("Possible duplicates start unchecked.", "Entries matching an existing account, date, amount and type start unchecked, even when merchant names differ. Include one only if it is a separate charge. Use the same account label on both devices.");
-  replace("Review unknown merchants below.",disclosure+" Enter a short merchant name for each selected unknown merchant.");
+  replace("Review unknown merchants below.",disclosure+" Unknown merchants use the editable label Unrecognized merchant.");
   replace("$('commit').onclick=()=>","$('commit').onclick=async()=>");
+  replace("$('error').textContent='Check the selected dates, merchants and amounts.';return", "const field=!validDateSafe(date.value)?date:!vendor.value.trim()?vendor:amt;tr.hidden=false;$('onlyOther').checked=false;updateReview();$('error').textContent='Row '+(Number(tr.dataset.i)+1)+' needs a valid '+field.getAttribute('aria-label').toLowerCase()+'.';field.focus();field.reportValidity();return");
   replace("save({...db,rules,rows});finish(", "try{await window.householdSave(db,{...db,rules,rows})}catch(err){$('error').textContent=err.message;return}finish(");
   replace("</body>",'<script src="./shared.js"></script></body>');
   await build({entryPoints:["shared.js"],outfile:"dist/shared.js",bundle:true,minify:true,platform:"browser",define:{LEDGER_CONFIG:JSON.stringify(cfg)}});

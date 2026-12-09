@@ -13,8 +13,15 @@ if(Object.values(cfg).some(Boolean)){
   replace("<body>",'<body><section id="access" class="panel"><h1>Household ledger</h1><p id="sessionStatus" role="status">Connecting…</p><button id="login" hidden>Sign in</button><button id="logout" hidden>Sign out</button></section>');
   replace("</style>","#access{max-width:1240px;margin:12px auto}body:not(.authorized)>:is(header,main,dialog){display:none}#access h1{font-size:20px}</style>");
   replace("localStorage.getItem(key)","null");
-  replace("localStorage.setItem(key,JSON.stringify(next));db=next","window.householdSave(db,next);db=next");
-  replace("localStorage.setItem(key,JSON.stringify(d));db=d","if(db.rows.length||Object.keys(db.rules).length||Object.keys(db.budgets).length||db.customCategories?.length)throw Error('Shared restore is only available for an empty household.');window.householdSave(db,d);db=d");
+  const disclosure="Shared with your household: date, reviewed merchant name, amount, account label, category, transaction type, and an opaque transaction ID. Custom categories and monthly budgets also sync. PDFs, bank descriptions, filenames and merchant rules stay on this device.";
+  replace("function normalizeMerchant(desc){", "window.knownMerchant=value=>NORM_RULES.find(([pattern,name])=>name.toLowerCase()===value.toLowerCase()||pattern.test(value))?.[1]||'';function normalizeMerchant(desc){");
+  replace("localStorage.setItem(key,JSON.stringify(next));db=next","const result=window.householdSave(db,next);db=next;result.catch(()=>{})");
+  replace("Replace this browser’s ledger with ",disclosure+" Restore to an empty household only. You will be asked for a short name for each unrecognized merchant before anything is sent. Restore ");
+  replace("localStorage.setItem(key,JSON.stringify(d));db=d","await window.householdSave(db,d,true)");
+  replace("value=\"'+esc(r.vendor)+'\"><small","value=\"'+esc(window.knownMerchant(r.vendor))+'\" placeholder=\"Enter merchant name\"><small");
+  replace("Review unknown merchants below.",disclosure+" Enter a short merchant name for each selected unknown merchant.");
+  replace("$('commit').onclick=()=>","$('commit').onclick=async()=>");
+  replace("save({...db,rules,rows});finish(", "try{await window.householdSave(db,{...db,rules,rows})}catch(err){$('error').textContent=err.message;return}finish(");
   replace("</body>",'<script src="./shared.js"></script></body>');
   await build({entryPoints:["shared.js"],outfile:"dist/shared.js",bundle:true,minify:true,platform:"browser",define:{LEDGER_CONFIG:JSON.stringify(cfg)}});
 }

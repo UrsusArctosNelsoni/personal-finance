@@ -12,9 +12,24 @@ if(Object.values(cfg).some(Boolean)){
   const tip=document.createElement('div');
   tip.id='chartTooltip';
   tip.hidden=true;
-  tip.style.cssText='position:fixed;z-index:1000;pointer-events:none;max-width:85vw;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;line-height:1.4;box-shadow:0 3px 15px #0003';
+  tip.style.cssText='position:fixed;z-index:1000;pointer-events:none;max-width:85vw;background:color-mix(in srgb,var(--card) 78%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--ink);border:1px solid color-mix(in srgb,var(--tone) 55%,transparent);border-radius:12px;padding:8px 12px;font:inherit;font-size:13px;line-height:1.45;box-shadow:0 4px 16px #0002';
   document.body.append(tip);
+  const heading=document.createElement('strong'),details=document.createElement('div'),swatch=document.createElement('i');
+  swatch.style.cssText='display:inline-block;width:9px;height:9px;margin-right:7px;background:var(--tone);border-radius:50%';
+  const name=document.createTextNode('');heading.append(swatch,name);tip.append(heading,details);
+  details.style.cssText='font-variant-numeric:tabular-nums;margin-left:16px';
+  function prepare(svg){
+    for(const title of svg.querySelectorAll('title')){
+      const mark=title.parentElement;
+      mark.dataset.hoverLabel=title.textContent;mark.setAttribute('aria-label',title.textContent);title.remove();
+    }
+  }
+  const panels=document.querySelectorAll('#refLine,#refStack,#refCats,#trend');
+  const observer=new MutationObserver(changes=>{for(const change of changes)for(const node of change.addedNodes)if(node.nodeType===1)prepare(node)});
+  for(const panel of panels){prepare(panel);observer.observe(panel,{childList:true,subtree:true})}
+  let tone;
   function labelAt(e){
+    tone='var(--accent)';
     const target=e.target;
     const slice=target.closest('[data-slices]');
     if(slice){
@@ -23,7 +38,7 @@ if(Object.values(cfg).some(Boolean)){
       if(radius<.31||radius>.5)return;
       const slices=JSON.parse(slice.dataset.slices),total=slices.reduce((a,p)=>a+p[1],0);
       let value=((Math.atan2(x,-y)/(2*Math.PI)+1)%1)*total;
-      for(const [name,n] of slices){value-=n;if(value<0)return name+' · '+money(n)+' · '+(100*n/total).toFixed(1)+'%'}
+      for(const [name,n] of slices){value-=n;if(value<0){tone=chartColor(name);return name+' · '+money(n)+' · '+(100*n/total).toFixed(1)+'%'}}
     }
     const marked=target.closest('[data-chart-label]');
     if(marked)return marked.dataset.chartLabel;
@@ -31,9 +46,8 @@ if(Object.values(cfg).some(Boolean)){
     if(rank)return [...(rank.closest('.rank')||rank).querySelectorAll('.row>*, :scope>span')].map(el=>el.textContent).join(' · ');
     const svg=target.closest('svg');
     if(!svg)return;
-    const group=target.closest('rect,g,circle');
-    const title=group?.querySelector(':scope>title')||group?.parentElement?.querySelector(':scope>title');
-    if(title)return title.textContent;
+    const mark=target.closest('[data-hover-label]');
+    if(mark){tone=mark.getAttribute('fill')||mark.querySelector('rect')?.getAttribute('fill')||tone;return mark.dataset.hoverLabel}
     const matrix=svg.getScreenCTM();if(!matrix)return;
     const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
     if(svg.closest('#pace')){
@@ -44,17 +58,19 @@ if(Object.values(cfg).some(Boolean)){
     }
     let closest,distance=Infinity;
     for(const dot of svg.querySelectorAll('circle')){const d=Math.hypot(dot.cx.baseVal.value-point.x,dot.cy.baseVal.value-point.y);if(d<distance){closest=dot;distance=d}}
-    if(distance<45)return closest.querySelector('title')?.textContent;
+    if(distance<45){tone=closest.getAttribute('fill')||tone;return closest.dataset.hoverLabel}
   }
   document.addEventListener('pointermove',e=>{
     const label=labelAt(e);tip.hidden=!label;if(!label)return;
-    tip.textContent=label;
+    const [first,...rest]=label.split(' · ');name.data=first;details.textContent=rest.join(' · ');tip.style.setProperty('--tone',tone);
     tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-6,e.clientX+12))+'px';
     tip.style.top=(e.clientY+tip.offsetHeight+18>innerHeight?Math.max(4,e.clientY-tip.offsetHeight-8):e.clientY+12)+'px';
   });
   document.addEventListener('pointerleave',()=>tip.hidden=true);
   document.addEventListener('scroll',()=>tip.hidden=true,true);
 }
+  replace("x=i=>times.length===1?355:95+520*i/(times.length-1)", "spacing=Math.min(132,540/times.length),x=i=>355+(i-(times.length-1)/2)*spacing");
+  replace("const width=Math.min(62,370/times.length)", "const width=Math.min(88,spacing*0.7)");
   replace("min=area&&vals.length>1?Math.max(0,Math.floor(Math.min(...vals)*0.95/100)*100):0", "min=0");
   replace("class=\"ring\" role", "class=\"ring\" data-slices=\"'+esc(JSON.stringify(shares))+'\" role");
   replace("class=\"pie\" role", "class=\"pie\" data-slices=\"'+esc(JSON.stringify(pairs))+'\" role");

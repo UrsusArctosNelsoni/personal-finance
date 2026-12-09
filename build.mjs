@@ -1,0 +1,21 @@
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { build } from "esbuild";
+const cfg={url:process.env.VITE_CONVEX_URL,domain:process.env.VITE_AUTH0_DOMAIN,clientId:process.env.VITE_AUTH0_CLIENT_ID};
+let html=await readFile("index.html","utf8");
+await rm("dist",{force:true,recursive:true});await mkdir("dist");
+if(Object.values(cfg).some(Boolean)){
+  if(!Object.values(cfg).every(Boolean))throw Error("Configure all three VITE_ variables or leave them all unset for local mode.");
+  const origin=new URL(cfg.url).origin,auth=new URL("https://"+cfg.domain).origin;
+  if(origin!==cfg.url||!origin.startsWith("https://")||auth!=="https://"+cfg.domain)throw Error("Use the HTTPS Convex origin and bare Auth0 hostname.");
+  function replace(a,b){if(!html.includes(a))throw Error("Dashboard integration point missing");html=html.replace(a,b)}
+  replace("script-src 'unsafe-inline' blob:","script-src 'self' 'unsafe-inline' blob:");
+  replace("connect-src blob:","connect-src blob: "+origin+" "+origin.replace("https:","wss:")+" "+auth+"; frame-src "+auth);
+  replace("<body>",'<body><section id="access" class="panel"><h1>Household ledger</h1><p id="sessionStatus" role="status">Connecting…</p><button id="login" hidden>Sign in</button><button id="logout" hidden>Sign out</button></section>');
+  replace("</style>","#access{max-width:1240px;margin:12px auto}body:not(.authorized)>:is(header,main,dialog){display:none}#access h1{font-size:20px}</style>");
+  replace("localStorage.getItem(key)","null");
+  replace("localStorage.setItem(key,JSON.stringify(next));db=next","window.householdSave(db,next);db=next");
+  replace("localStorage.setItem(key,JSON.stringify(d));db=d","if(db.rows.length||Object.keys(db.rules).length||Object.keys(db.budgets).length||db.customCategories?.length)throw Error('Shared restore is only available for an empty household.');window.householdSave(db,d);db=d");
+  replace("</body>",'<script src="./shared.js"></script></body>');
+  await build({entryPoints:["shared.js"],outfile:"dist/shared.js",bundle:true,minify:true,platform:"browser",define:{LEDGER_CONFIG:JSON.stringify(cfg)}});
+}
+await writeFile("dist/index.html",html);

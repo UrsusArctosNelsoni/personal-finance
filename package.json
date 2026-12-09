@@ -1,0 +1,26 @@
+{
+  "name": "personal-finance",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "convex dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UrsusArctosNelsoni/personal-finance.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/UrsusArctosNelsoni/personal-finance/issues"
+  },
+  "homepage": "https://github.com/UrsusArctosNelsoni/personal-finance#readme",
+  "dependencies": {
+    "@auth0/auth0-spa-js": "^2.31.0",
+    "convex": "^1.51.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "private": true
+}

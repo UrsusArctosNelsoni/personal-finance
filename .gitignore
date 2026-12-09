@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+.convex/
+.vercel/
+*.pdf
+*.csv
+*backup*.json

@@ -8,6 +8,62 @@ if(Object.values(cfg).some(Boolean)){
   const origin=new URL(cfg.url).origin,auth=new URL("https://"+cfg.domain).origin;
   if(origin!==cfg.url||!origin.startsWith("https://")||auth!=="https://"+cfg.domain)throw Error("Use the HTTPS Convex origin and bare Auth0 hostname.");
   function replace(a,b){if(!html.includes(a))throw Error("Dashboard integration point missing");html=html.replace(a,b)}
+  function installChartLabels(){
+  const tip=document.createElement('div');
+  tip.id='chartTooltip';
+  tip.hidden=true;
+  tip.style.cssText='position:fixed;z-index:1000;pointer-events:none;max-width:85vw;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;line-height:1.4;box-shadow:0 3px 15px #0003';
+  document.body.append(tip);
+  function labelAt(e){
+    const target=e.target;
+    const slice=target.closest('[data-slices]');
+    if(slice){
+      const box=slice.getBoundingClientRect(),x=(e.clientX-box.left)/box.width-.5,y=(e.clientY-box.top)/box.height-.5;
+      const radius=Math.hypot(x,y);
+      if(radius<.31||radius>.5)return;
+      const slices=JSON.parse(slice.dataset.slices),total=slices.reduce((a,p)=>a+p[1],0);
+      let value=((Math.atan2(x,-y)/(2*Math.PI)+1)%1)*total;
+      for(const [name,n] of slices){value-=n;if(value<0)return name+' · '+money(n)+' · '+(100*n/total).toFixed(1)+'%'}
+    }
+    const marked=target.closest('[data-chart-label]');
+    if(marked)return marked.dataset.chartLabel;
+    const rank=target.closest('.rank .track,.rank,.shares>div');
+    if(rank)return [...(rank.closest('.rank')||rank).querySelectorAll('.row>*, :scope>span')].map(el=>el.textContent).join(' · ');
+    const svg=target.closest('svg');
+    if(!svg)return;
+    const group=target.closest('rect,g,circle');
+    const title=group?.querySelector(':scope>title')||group?.parentElement?.querySelector(':scope>title');
+    if(title)return title.textContent;
+    const matrix=svg.getScreenCTM();if(!matrix)return;
+    const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
+    if(svg.closest('#pace')){
+      const slider=document.getElementById('dayPoint');
+      if(point.x<86||point.x>666||point.y<24||point.y>185)return;
+      slider.value=Math.max(1,Math.round((point.x-86)/580*slider.max));slider.oninput();
+      return document.getElementById('dayRead').textContent;
+    }
+    let closest,distance=Infinity;
+    for(const dot of svg.querySelectorAll('circle')){const d=Math.hypot(dot.cx.baseVal.value-point.x,dot.cy.baseVal.value-point.y);if(d<distance){closest=dot;distance=d}}
+    if(distance<45)return closest.querySelector('title')?.textContent;
+  }
+  document.addEventListener('pointermove',e=>{
+    const label=labelAt(e);tip.hidden=!label;if(!label)return;
+    tip.textContent=label;
+    tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-6,e.clientX+12))+'px';
+    tip.style.top=(e.clientY+tip.offsetHeight+18>innerHeight?Math.max(4,e.clientY-tip.offsetHeight-8):e.clientY+12)+'px';
+  });
+  document.addEventListener('pointerleave',()=>tip.hidden=true);
+  document.addEventListener('scroll',()=>tip.hidden=true,true);
+}
+  replace("min=area&&vals.length>1?Math.max(0,Math.floor(Math.min(...vals)*0.95/100)*100):0", "min=0");
+  replace("class=\"ring\" role", "class=\"ring\" data-slices=\"'+esc(JSON.stringify(shares))+'\" role");
+  replace("class=\"pie\" role", "class=\"pie\" data-slices=\"'+esc(JSON.stringify(pairs))+'\" role");
+  replace("return '<div style=\"'+(d===1?", "return '<div data-chart-label=\"'+label(month)+' · Day '+d+' · '+money(v)+'\" style=\"'+(d===1?");
+  replace("bars=(v,max,min,color)=>", "bars=(v,max,min,color,description)=>");
+  replace("<div class=\"meter\"><i", "<div class=\"meter\" data-chart-label=\"'+esc(description)+' · '+money(v)+'\"><i");
+  replace("bars(x.a,max,min,'var(--accent)')", "bars(x.a,max,min,'var(--accent)',x.n+' · '+label(month))");
+  replace("bars(x.b,max,min,'var(--past)')", "bars(x.b,max,min,'var(--past)',x.n+' · '+label(prior))");
+  replace("</body>", "<script>("+installChartLabels.toString()+")()</script></body>");
   replace("script-src 'unsafe-inline' blob:","script-src 'self' 'unsafe-inline' blob:");
   replace("connect-src blob:","connect-src blob: "+origin+" "+origin.replace("https:","wss:")+" "+auth+"; frame-src "+auth);
   replace("<body>",'<body><section id="access" class="panel"><h1>Household ledger</h1><p id="sessionStatus" role="status">Connecting…</p><button id="login" hidden>Sign in</button><button id="logout" hidden>Sign out</button></section>');

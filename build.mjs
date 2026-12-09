@@ -29,6 +29,23 @@ if(Object.values(cfg).some(Boolean)){
   replace("$('commit').onclick=()=>","$('commit').onclick=async()=>");
   replace("$('error').textContent='Check the selected dates, merchants and amounts.';return", "const field=!validDateSafe(date.value)?date:!vendor.value.trim()?vendor:amt;tr.hidden=false;$('onlyOther').checked=false;updateReview();$('error').textContent='Row '+(Number(tr.dataset.i)+1)+' needs a valid '+field.getAttribute('aria-label').toLowerCase()+'.';field.focus();field.reportValidity();return");
   replace("save({...db,rules,rows});finish(", "try{await window.householdSave(db,{...db,rules,rows})}catch(err){$('error').textContent=err.message;return}finish(");
+  replace("function reviewSaved(){", "function localMerchant(r){return r.vendor==='Unrecognized merchant'?(r.raw||r.vendor):r.vendor}\nfunction merchantCell(r){const name=localMerchant(r);return esc(name)+(r.raw&&r.raw!==name?'<small style=\"display:block;white-space:normal\">'+esc(r.raw)+'</small>':'')}\nfunction reviewSaved(){");
+  replace("esc(r.vendor)+'</td><td>'+esc(r.account)", "merchantCell(r)+'</td><td>'+esc(r.account)");
+  replace("esc(r.vendor)+'</td><td>'+rows.length", "merchantCell(r)+'</td><td>'+rows.length");
+  replace("esc(r.vendor)+'</td><td>'+money(r.cents)", "merchantCell(r)+'</td><td>'+money(r.cents)");
+  replace("const k=cleanDescriptor(r.vendor)||r.vendor.toLowerCase();", "const k=r.vendor==='Unrecognized merchant'&&!r.raw?r.id:cleanDescriptor(localMerchant(r))||r.id;");
+  replace("(r.vendor+' '+r.category)", "(r.vendor+' '+(r.raw||'')+' '+r.category)");
+  replace("cleanDescriptor(tr.querySelector('[aria-label=Merchant]').value)", "cleanDescriptor(tr.querySelector('[aria-label=Merchant]').value==='Unrecognized merchant'?pending[tr.dataset.i].raw:tr.querySelector('[aria-label=Merchant]').value)");
+  replace("cleanDescriptor(other.querySelector('[aria-label=Merchant]').value)", "cleanDescriptor(other.querySelector('[aria-label=Merchant]').value==='Unrecognized merchant'?pending[other.dataset.i].raw:other.querySelector('[aria-label=Merchant]').value)");
+  replace("const recover=pending.map", "const savedByKey=new Map(),countsByKey=new Map();\n for(const r of db.rows){const k=candidateKey(r);savedByKey.set(k,savedByKey.has(k)?null:r)}\n for(const r of pending){const k=candidateKey(r);countsByKey.set(k,(countsByKey.get(k)||0)+1)}\n const detailById=new Map();\n const recover=pending.map");
+  replace("const k=signature(r),matches=existing.get(k);return incoming", "const coarse=candidateKey(r),target=savedByKey.get(coarse);if(target&&!target.raw&&target.origin!=='manual'&&countsByKey.get(coarse)===1&&r.raw&&(target.vendor==='Unrecognized merchant'||target.vendor===r.vendor)){detailById.set(target.id,r.raw);return target.id}const k=signature(r),matches=existing.get(k);return incoming");
+  replace("Link existing matching entries to this statement without adding copies", "Recover local details for matching saved entries without adding copies");
+  replace("link.has(r.id)?{...r,...meta}:r", "link.has(r.id)?{...r,...meta,raw:detailById.get(r.id)||r.raw}:r");
+  replace("auto(r.vendor,r.raw||r.vendor)", "auto(localMerchant(r),r.raw||r.vendor)");
+  replace("rules[r.vendor.toLowerCase()]=el.value", "rules[localMerchant(r).toLowerCase()]=el.value");
+  replace("[r.vendor.toLowerCase()]:cat,[cleanDescriptor(r.vendor)]:cat", "[localMerchant(r).toLowerCase()]:cat,[cleanDescriptor(localMerchant(r))]:cat");
+  replace("rules[r.vendor.toLowerCase()]=cat;rules[cleanDescriptor(r.vendor)]=cat", "rules[localMerchant(r).toLowerCase()]=cat;rules[cleanDescriptor(localMerchant(r))]=cat");
+  replace("rules[cleanDescriptor(vendor.value)]=cat.value;rules[vendor.value.trim().toLowerCase()]=cat.value", "const merchant=vendor.value==='Unrecognized merchant'?pending[tr.dataset.i].raw:vendor.value;rules[cleanDescriptor(merchant)]=cat.value;rules[merchant.trim().toLowerCase()]=cat.value");
   replace("</body>",'<script src="./shared.js"></script></body>');
   await build({entryPoints:["shared.js"],outfile:"dist/shared.js",bundle:true,minify:true,platform:"browser",define:{LEDGER_CONFIG:JSON.stringify(cfg)}});
 }
